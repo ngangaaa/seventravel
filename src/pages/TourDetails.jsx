@@ -426,16 +426,61 @@ function sanitizeReviewText(value) {
   return trimmed.length ? trimmed : '';
 }
 
+function parseReviewTimestampToDate(timestamp) {
+  if (typeof timestamp !== 'string') {
+    return null;
+  }
+  const raw = timestamp.trim();
+  if (!raw) {
+    return null;
+  }
+  const vietnameseMatch = raw.match(
+    /(\d{1,2})\s*Tháng\s*(\d{1,2}),\s*(\d{4})\s*•\s*(\d{1,2}):(\d{2})/i
+  );
+  if (vietnameseMatch) {
+    const [, day, month, year, hour, minute] = vietnameseMatch;
+    const parsed = new Date(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute)
+    );
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+  const cleaned = raw.replace('•', '').replace(/\s{2,}/g, ' ');
+  const parsed = new Date(cleaned.replace(' ,', ',').replace(', ', ', '));
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function getReviewDate(review) {
+  if (!review) {
+    return null;
+  }
+  if (review.createdAt) {
+    const createdAtDate = new Date(review.createdAt);
+    if (!Number.isNaN(createdAtDate.getTime())) {
+      return createdAtDate;
+    }
+  }
+  if (review.timestamp) {
+    return parseReviewTimestampToDate(review.timestamp);
+  }
+  return null;
+}
+
 function normaliseStaticReview(review, anonymousLabel) {
   const ratingValue = Number(review?.rating);
   const safeRating = Number.isFinite(ratingValue) ? Math.min(Math.max(ratingValue, 0), 5) : 0;
+  const timestamp = sanitizeReviewText(review?.timestamp);
+  const derivedCreatedAt = getReviewDate({ timestamp, createdAt: review?.createdAt });
   return {
     id: review?.id ?? `static-${Math.random().toString(36).slice(2, 10)}`,
     author: sanitizeReviewText(review?.author) || anonymousLabel,
     rating: safeRating,
     content: sanitizeReviewText(review?.content),
-    timestamp: sanitizeReviewText(review?.timestamp),
-    createdAt: review?.createdAt ?? null,
+    timestamp,
+    createdAt: review?.createdAt ?? (derivedCreatedAt ? derivedCreatedAt.toISOString() : null),
     source: 'static',
   };
 }
@@ -477,15 +522,23 @@ function buildReviewData({ staticReviews, remoteReviews, formatTimestamp, anonym
   const mergedStatic =
     staticReviews?.map((review) => normaliseStaticReview(review, anonymousLabel)).filter(Boolean) ?? [];
   const combined = [...mergedRemote, ...mergedStatic];
-  const total = combined.length;
+  const now = Date.now();
+  const filtered = combined.filter((review) => {
+    const dateValue = getReviewDate(review);
+    if (!dateValue) {
+      return true;
+    }
+    return dateValue.getTime() <= now;
+  });
+  const total = filtered.length;
   const average =
     total > 0
-      ? combined.reduce((sum, review) => sum + (Number.isFinite(review.rating) ? review.rating : 0), 0) / total
+      ? filtered.reduce((sum, review) => sum + (Number.isFinite(review.rating) ? review.rating : 0), 0) / total
       : 0;
   return {
     average,
     total,
-    reviews: combined,
+    reviews: filtered,
   };
 }
 
