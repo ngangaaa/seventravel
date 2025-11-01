@@ -76,8 +76,17 @@ function AdminDashboard() {
     [customers]
   );
 
-  const userName = (userId) =>
-    customerMap[userId]?.name ?? users.find((user) => user.id === userId)?.name ?? '—';
+  const resolveRequestName = (request) => {
+    if (!request) return '—';
+    const fromCustomers = customerMap[request.userId]?.name;
+    if (fromCustomers) return fromCustomers;
+    const fromUsers = users.find((user) => user.id === request.userId)?.name;
+    if (fromUsers) return fromUsers;
+    if (request.userName && request.userName.trim().length > 0) {
+      return request.userName;
+    }
+    return language === 'vi' ? 'Khách hàng mới' : 'New customer';
+  };
 
   const showFeedback = (type, text) => {
     setFeedbackType(type);
@@ -106,7 +115,7 @@ function AdminDashboard() {
   const renderRequestRow = (request) => (
     <li key={request.id} className="request-row">
       <div>
-        <strong>{userName(request.userId)}</strong>
+        <strong>{resolveRequestName(request)}</strong>
         <p>{currency.format(request.amount)}</p>
         <time>{new Date(request.createdAt).toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}</time>
       </div>

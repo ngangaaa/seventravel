@@ -1868,6 +1868,8 @@ const INITIAL_TOPUPS = [
   {
     id: 'tu-1',
     userId: 'user-khach-01',
+    userName: 'Nguyễn Minh Anh',
+    userPhone: '0901234567',
     amount: 1500000,
     status: 'pending',
     createdAt: new Date('2025-05-20T09:00:00').toISOString(),
@@ -2472,16 +2474,70 @@ export function AuthProvider({ children }) {
     );
   };
 
+  const normalizeUserRecord = (payload, fallbackId = null, fallbackRecord = null) => {
+    if (!payload) {
+      return {
+        id: fallbackId,
+        role: 'customer',
+        name: '',
+        email: '',
+        phone: '',
+        balance: 0,
+        transactions: [],
+      };
+    }
+
+    const parsedBalance =
+      typeof payload.balance === 'number'
+        ? payload.balance
+        : Number(payload.balance);
+
+    return {
+      ...payload,
+      id: payload.id ?? fallbackId,
+      role: payload.role ?? 'customer',
+      name: payload.name ?? '',
+      email: payload.email ?? '',
+      phone: payload.phone ?? '',
+      balance: Number.isFinite(parsedBalance) ? parsedBalance : 0,
+      transactions: Array.isArray(payload.transactions)
+        ? payload.transactions
+        : Array.isArray(fallbackRecord?.transactions)
+          ? fallbackRecord.transactions
+          : [],
+    };
+  };
+
+  const buildUserSkeleton = (userId) => ({
+    id: userId,
+    role: 'customer',
+    name: '',
+    email: '',
+    phone: '',
+    balance: 0,
+    transactions: [],
+  });
+
   const updateUser = (userId, updater) => {
-    setUsers((prev) =>
-      prev.map((user) => {
+    setUsers((prev) => {
+      let found = false;
+      const updated = prev.map((user) => {
         if (user.id !== userId) {
           return user;
         }
-        const next = typeof updater === 'function' ? updater(user) : updater;
-        return next;
-      })
-    );
+        found = true;
+        const nextValue = typeof updater === 'function' ? updater(user) : updater;
+        return normalizeUserRecord(nextValue ?? user, userId, user);
+      });
+
+      if (found) {
+        return updated;
+      }
+
+      const skeleton = buildUserSkeleton(userId);
+      const nextValue = typeof updater === 'function' ? updater(skeleton) : updater ?? skeleton;
+      return [...updated, normalizeUserRecord(nextValue, userId, skeleton)];
+    });
   };
 
   const requestTopUp = (amount) => {
@@ -2499,6 +2555,8 @@ export function AuthProvider({ children }) {
     const request = {
       id: requestId,
       userId: currentUser.id,
+      userName: currentUser.name ?? '',
+      userPhone: currentUser.phone ?? '',
       amount: numericAmount,
       status: 'pending',
       createdAt: timestamp,
@@ -2749,33 +2807,9 @@ export function AuthProvider({ children }) {
       throw new Error('Chỉ quản trị viên được phép thao tác.');
     }
 
-    setTopUpRequests((prev) =>
-      prev.map((request) => {
-        if (request.id !== requestId) {
-          return request;
-        }
-        if (request.status !== 'pending') {
-          return request;
-        }
-
-        updateUser(request.userId, (user) => ({
-          ...user,
-          balance: user.balance + request.amount,
-          transactions: user.transactions.map((transaction) =>
-            transaction.id === requestId
-              ? { ...transaction, status: 'completed' }
-              : transaction
-          ),
-        }));
-
-        return { ...request, status: 'completed', processedAt: new Date().toISOString() };
-      })
-    );
-  };
-
-  const adminRejectTopUp = (requestId) => {
-    if (!currentUser || currentUser.role !== 'admin') {
-      throw new Error('Chỉ quản trị viên được phép thao tác.');
+    const targetRequest = topUpRequests.find((request) => request.id === requestId);
+    if (!targetRequest) {
+      throw new Error(language === 'vi' ? 'Không tìm thấy yêu cầu nạp tiền.' : 'Top-up request not found.');
     }
 
     setTopUpRequests((prev) =>
@@ -2787,14 +2821,105 @@ export function AuthProvider({ children }) {
           return request;
         }
 
-        updateUser(request.userId, (user) => ({
-          ...user,
-          transactions: user.transactions.map((transaction) =>
-            transaction.id === requestId
-              ? { ...transaction, status: 'rejected' }
-              : transaction
-          ),
-        }));
+        updateUser(request.userId, (user) => {
+          const normalizedBalance = Number.isFinite(user.balance) ? user.balance : Number(user.balance) || 0;
+          const hasExistingTransaction = Array.isArray(user.transactions)
+            ? user.transactions.some((transaction) => transaction.id === requestId)
+            : false;
+
+          const completedTransactions = hasExistingTransaction
+            ? user.transactions.map((transaction) =>
+                transaction.id === requestId
+                  ? { ...transaction, status: 'completed' }
+                  : transaction
+              )
+            : [
+                {
+                  id: requestId,
+                  type: 'topup',
+                  status: 'completed',
+                  amount: request.amount,
+                  createdAt: request.createdAt,
+                },
+                ...(Array.isArray(user.transactions) ? user.transactions : []),
+              ];
+
+          return {
+            ...user,
+            name:
+              (user.name && user.name.trim().length > 0)
+                ? user.name
+                : (request.userName && request.userName.trim().length > 0)
+                  ? request.userName
+                  : language === 'vi'
+                    ? 'Khách hàng mới'
+                    : 'New customer',
+            phone: user.phone ?? request.userPhone ?? '',
+            balance: normalizedBalance + request.amount,
+            transactions: completedTransactions,
+          };
+        });
+
+        return { ...request, status: 'completed', processedAt: new Date().toISOString() };
+      })
+    );
+  };
+
+  const adminRejectTopUp = (requestId) => {
+    if (!currentUser || currentUser.role !== 'admin') {
+      throw new Error('Chỉ quản trị viên được phép thao tác.');
+    }
+
+    const targetRequest = topUpRequests.find((request) => request.id === requestId);
+    if (!targetRequest) {
+      throw new Error(language === 'vi' ? 'Không tìm thấy yêu cầu nạp tiền.' : 'Top-up request not found.');
+    }
+
+    setTopUpRequests((prev) =>
+      prev.map((request) => {
+        if (request.id !== requestId) {
+          return request;
+        }
+        if (request.status !== 'pending') {
+          return request;
+        }
+
+        updateUser(request.userId, (user) => {
+          const hasExistingTransaction = Array.isArray(user.transactions)
+            ? user.transactions.some((transaction) => transaction.id === requestId)
+            : false;
+
+          const updatedTransactions = hasExistingTransaction
+            ? user.transactions.map((transaction) =>
+                transaction.id === requestId
+                  ? { ...transaction, status: 'rejected' }
+                  : transaction
+              )
+            : [
+                {
+                  id: requestId,
+                  type: 'topup',
+                  status: 'rejected',
+                  amount: request.amount,
+                  createdAt: request.createdAt,
+                },
+                ...(Array.isArray(user.transactions) ? user.transactions : []),
+              ];
+
+          return {
+            ...user,
+            name:
+              (user.name && user.name.trim().length > 0)
+                ? user.name
+                : (request.userName && request.userName.trim().length > 0)
+                  ? request.userName
+                  : language === 'vi'
+                    ? 'Khách hàng mới'
+                    : 'New customer',
+            phone: user.phone ?? request.userPhone ?? '',
+            transactions: updatedTransactions,
+          };
+        });
 
         return { ...request, status: 'rejected', processedAt: new Date().toISOString() };
       })

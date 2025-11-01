@@ -535,6 +535,10 @@
     padding: 32px 18px;
   }
 
+  .hero-kicker {
+    font-size: 28px;
+  }
+
   .feature-highlight {
     gap: 32px;
     padding: 0 20px;
@@ -545,6 +549,115 @@
   .destination-grid,
   .experience-grid {
     padding: 0 18px;
+  }
+
+  .review-section {
+    padding: 50px 0;
+  }
+
+  .review-card {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .hero-section {
+    min-height: 68vh;
+  }
+
+  .hero-kicker {
+    font-size: 22px;
+    letter-spacing: 0.1em;
+  }
+
+  .hero-section h1 {
+    font-size: clamp(32px, 8vw, 44px);
+  }
+
+  .hero-subtitle {
+    font-size: 16px;
+  }
+
+  .feature-highlight,
+  .responsible-section {
+    margin: 60px auto;
+  }
+
+  .review-wrapper {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 0 16px;
+  }
+
+  .personalize-card img {
+    height: 140px;
+  }
+
+  .personalize-card {
+    max-width: 320px;
+    margin: 0 auto;
+    border-radius: 16px;
+  }
+
+  .review-card {
+    min-height: 200px;
+    padding: 20px;
+    border-radius: 16px;
+  }
+
+  .review-photo img {
+    min-height: 220px;
+    border-radius: 18px;
+    max-width: 320px;
+  }
+
+  .review-photo {
+    display: flex;
+    justify-content: center;
+  }
+
+  .destination-grid {
+    gap: 18px;
+    padding: 0 16px;
+  }
+
+  .destination-card {
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .destination-card img {
+    height: 190px;
+  }
+
+  .experience-card {
+    border-radius: 18px;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .experience-card img {
+    height: 160px;
+  }
+
+  .experience-grid {
+    padding: 0 16px;
+  }
+
+  .responsible-section {
+    gap: 32px;
+    padding: 0 16px;
+  }
+
+  .responsible-media img {
+    border-radius: 18px;
+    max-width: 320px;
+    margin: 0 auto;
+  }
+
+  .responsible-media {
+    display: flex;
+    justify-content: center;
   }
 }
 
@@ -572,6 +685,13 @@
 .review-nav button:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 25px rgba(15, 76, 129, 0.25);
+}
+
+@media (max-width: 480px) {
+  .review-nav button {
+    width: 36px;
+    height: 36px;
+  }
 }
 
 .review-dots {

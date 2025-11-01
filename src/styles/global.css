@@ -115,14 +115,23 @@ html {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  min-width: 44px;
   height: 44px;
+  padding: 0 16px;
   border-radius: 14px;
   border: 1px solid rgba(13, 47, 85, 0.16);
   background: rgba(255, 255, 255, 0.92);
   color: #0d2f55;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.site-header__toggle span[aria-hidden='true'] {
+  pointer-events: none;
 }
 
 .site-header__toggle:hover {
@@ -507,6 +516,10 @@ footer .social-icons {
     position: static;
   }
 
+  .site-header__toggle {
+    display: inline-flex;
+  }
+
   .page-container {
     padding-top: 40px;
   }
@@ -519,10 +532,6 @@ footer .social-icons {
 
   .auth-links {
     gap: 8px;
-  }
-
-  .site-header__toggle {
-    display: inline-flex;
   }
 
   .site-header nav {
@@ -616,5 +625,22 @@ footer .social-icons {
 
   .site-header__overlay {
     display: none;
+  }
+
+  .info-page {
+    padding: 120px 16px 60px;
+  }
+
+  .info-page__content {
+    padding: 28px 20px;
+    border-radius: 20px;
+  }
+
+  footer {
+    padding: 32px 20px;
+  }
+
+  footer .chan {
+    gap: 20px;
   }
 }
